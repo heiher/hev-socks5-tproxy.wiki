@@ -1,0 +1,127 @@
+{
+  "system": {
+    "cpu": "AMD Ryzen 9 7950X 16-Core Processor",
+    "nproc": 32,
+    "cpu_max_ghz": 5.9,
+    "os": "Ubuntu 26.04.1 LTS",
+    "kernel": "7.3.7-arch1-1",
+    "iperf3": "3.20",
+    "nftables": "1.1.6",
+    "date": "2026-12-07",
+    "socks5_server": {
+      "repo": "https://github.com/heiher/hev-socks5-server",
+      "version": "2.14.0 (7cbd057)",
+      "conf": "main:\n  workers: 16\n  port: 1080\n  listen-address: '192.168.1.1'\n"
+    },
+    "duration": 10,
+    "loops": 10
+  },
+  "projects": {
+    "hev-socks5-tproxy": {
+      "version": "2.14.0 (68e09fb)",
+      "repo": "https://github.com/heiher/hev-socks5-tproxy",
+      "label": "hev-socks5-tproxy",
+      "heading": "hev-socks5-tproxy",
+      "command": "hev-socks5-tproxy conf/main.yml",
+      "conf": "main:\n  workers: 4\n\nsocks5:\n  port: 1080\n  address: 192.168.1.1\n  udp: 'udp'\n  mark: 0x438\n\ntcp:\n  port: 1088\n  address: '0.0.0.0'\n",
+      "conf_lang": "yaml",
+      "redirect": "nft -f - <<'EOF'\ntable inet bench {\n    chain prerouting {\n        type filter hook prerouting priority mangle; policy accept;\n        meta mark & 0x7ff == 0x438 return\n        ip daddr 192.168.0.0/24 meta l4proto tcp tproxy ip to :1088 meta mark set meta mark & 0xfffff800 | 0x440 accept\n    }\n\n    chain output {\n        type route hook output priority mangle; policy accept;\n        meta mark & 0x7ff == 0x438 return\n        ip daddr 192.168.0.0/24 meta l4proto tcp meta mark set meta mark & 0xfffff800 | 0x440\n    }\n}\nEOF\n\nip rule add fwmark 1088/0x7ff table 100\nip route add local default dev lo table 100\n",
+      "redirect_lang": "bash",
+      "cases": {
+        "upload-single": {
+          "cmd": "iperf3 -c 192.168.0.8",
+          "summary": [
+            "[  5]   0.00-10.00  sec   117 GBytes   100 Gbits/sec    0            sender",
+            "[  5]   0.00-10.00  sec   117 GBytes   100 Gbits/sec                  receiver"
+          ],
+          "gbps": 100.0,
+          "cpu": 63.41069546783981,
+          "mem": 2.51171875
+        },
+        "upload-multi": {
+          "cmd": "iperf3 -c 192.168.0.8 -P 10",
+          "summary": [
+            "[SUM]   0.00-10.00  sec   239 GBytes   205 Gbits/sec    0             sender",
+            "[SUM]   0.00-10.00  sec   239 GBytes   205 Gbits/sec                  receiver"
+          ],
+          "gbps": 205.0,
+          "cpu": 204.6930942136713,
+          "mem": 2.5508680555555556
+        },
+        "download-single": {
+          "cmd": "iperf3 -c 192.168.0.8 -R -Z",
+          "summary": [
+            "[  5]   0.00-10.00  sec   138 GBytes   119 Gbits/sec    0            sender",
+            "[  5]   0.00-10.00  sec   138 GBytes   119 Gbits/sec                  receiver"
+          ],
+          "gbps": 119.0,
+          "cpu": 60.10752836770554,
+          "mem": 2.515625
+        },
+        "download-multi": {
+          "cmd": "iperf3 -c 192.168.0.8 -R -Z -P 10",
+          "summary": [
+            "[SUM]   0.00-10.00  sec   379 GBytes   326 Gbits/sec    0             sender",
+            "[SUM]   0.00-10.00  sec   379 GBytes   326 Gbits/sec                  receiver"
+          ],
+          "gbps": 326.0,
+          "cpu": 234.27572234119697,
+          "mem": 2.5508680555555556
+        }
+      }
+    },
+    "hev-socks5-tunnel": {
+      "version": "2.20.0 (0bdd856)",
+      "repo": "https://github.com/heiher/hev-socks5-tunnel",
+      "label": "hev-socks5-tunnel",
+      "heading": "hev-socks5-tunnel",
+      "command": "# Multi-queue on, 1 process for single connection,\n# 4 processes for multiple connections\nhev-socks5-tunnel conf/main.yml",
+      "conf": "tunnel:\n  name: tun0\n  mtu: 8500\n  multi-queue: true\n  ipv4: 198.18.0.1\n  ipv6: 'fc00::1'\n\nsocks5:\n  port: 1080\n  address: 192.168.1.1\n  udp: 'udp'\n",
+      "conf_lang": "yaml",
+      "redirect": "ip route add 192.168.0.0/24 dev tun0\n",
+      "redirect_lang": "bash",
+      "cases": {
+        "upload-single": {
+          "cmd": "iperf3 -c 192.168.0.8",
+          "summary": [
+            "[  5]   0.00-10.00  sec  68.3 GBytes  58.7 Gbits/sec    0            sender",
+            "[  5]   0.00-10.00  sec  68.3 GBytes  58.7 Gbits/sec                  receiver"
+          ],
+          "gbps": 58.7,
+          "cpu": 84.13766345434738,
+          "mem": 2.5580729166666667
+        },
+        "upload-multi": {
+          "cmd": "iperf3 -c 192.168.0.8 -P 10",
+          "summary": [
+            "[SUM]   0.00-10.00  sec   131 GBytes   113 Gbits/sec    0             sender",
+            "[SUM]   0.00-10.00  sec   131 GBytes   113 Gbits/sec                  receiver"
+          ],
+          "gbps": 113.0,
+          "cpu": 355.14670123073915,
+          "mem": 4.433159722222222
+        },
+        "download-single": {
+          "cmd": "iperf3 -c 192.168.0.8 -R -Z",
+          "summary": [
+            "[  5]   0.00-10.00  sec  72.7 GBytes  62.5 Gbits/sec    0            sender",
+            "[  5]   0.00-10.00  sec  72.7 GBytes  62.5 Gbits/sec                  receiver"
+          ],
+          "gbps": 62.5,
+          "cpu": 85.10988779673283,
+          "mem": 2.4728298611111112
+        },
+        "download-multi": {
+          "cmd": "iperf3 -c 192.168.0.8 -R -Z -P 10",
+          "summary": [
+            "[SUM]   0.00-10.00  sec   216 GBytes   185 Gbits/sec    0             sender",
+            "[SUM]   0.00-10.00  sec   216 GBytes   185 Gbits/sec                  receiver"
+          ],
+          "gbps": 185.0,
+          "cpu": 342.07680415724275,
+          "mem": 3.55859375
+        }
+      }
+    }
+  }
+}
